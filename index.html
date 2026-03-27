@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FormForge Pro — Drag & Drop Form Builder</title>
+    <meta name="description" content="Build beautiful forms visually with drag-and-drop. Export to JSON, HTML, or React. No coding required.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0f1117; --surface: #161822; --surface-2: #1e2030; --surface-3: #262940;
+            --border: rgba(255,255,255,0.07); --border-active: rgba(124,92,252,0.5);
+            --text: #e2e4e9; --text-muted: #6b7084; --text-dim: #4a4e64;
+            --accent: #7c5cfc; --accent-soft: rgba(124,92,252,0.12); --accent-glow: rgba(124,92,252,0.25);
+            --green: #2dd4a8; --green-soft: rgba(45,212,168,0.12);
+            --blue: #60a5fa; --blue-soft: rgba(96,165,250,0.12);
+            --amber: #fbbf24; --amber-soft: rgba(251,191,36,0.12);
+            --rose: #fb7185; --rose-soft: rgba(251,113,133,0.12);
+            --pink: #e879f9; --pink-soft: rgba(232,121,249,0.12);
+            --cyan: #22d3ee; --cyan-soft: rgba(34,211,238,0.12);
+            --radius: 10px; --mono: 'JetBrains Mono', monospace;
+        }
+        html, body { height: 100%; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+        ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+
+        /* ─── TOPBAR ─── */
+        .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; height: 52px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+        .topbar-left { display: flex; align-items: center; gap: 14px; }
+        .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1rem; }
+        .logo svg { width: 26px; height: 26px; }
+        .form-name-input { background: transparent; border: 1px solid transparent; color: var(--text); font-size: 0.85rem; font-weight: 600; padding: 4px 10px; border-radius: 6px; font-family: inherit; outline: none; transition: all 0.15s; }
+        .form-name-input:hover, .form-name-input:focus { border-color: var(--border); background: var(--surface-2); }
+        .topbar-center { display: flex; gap: 2px; background: var(--surface-2); border-radius: 8px; padding: 3px; }
+        .view-btn { padding: 6px 14px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+        .view-btn.active { background: var(--accent); color: white; }
+        .topbar-right { display: flex; align-items: center; gap: 8px; }
+        .tb-btn { padding: 7px 16px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; display: flex; align-items: center; gap: 6px; }
+        .tb-btn:hover { border-color: rgba(255,255,255,0.15); }
+        .tb-btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+        .tb-btn.primary:hover { background: #6b4ae0; }
+
+        /* ─── WORKSPACE ─── */
+        .workspace { display: flex; flex: 1; overflow: hidden; }
+
+        /* ─── LEFT PANEL: ELEMENTS ─── */
+        .panel-left { width: 260px; min-width: 260px; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; overflow-y: auto; }
+        .panel-section { padding: 16px; border-bottom: 1px solid var(--border); }
+        .panel-label { font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+        .element-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .element-item {
+            display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px;
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+            cursor: grab; transition: all 0.15s; user-select: none;
+        }
+        .element-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+        .element-item:active { cursor: grabbing; transform: scale(0.95); }
+        .element-item .icon { font-size: 1.2rem; }
+        .element-item .label { font-size: 0.68rem; font-weight: 600; color: var(--text-muted); }
+        .element-item.dragging { opacity: 0.4; }
+
+        /* ─── CANVAS ─── */
+        .canvas-area { flex: 1; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 32px; background: var(--bg); position: relative; }
+        .canvas-area::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(var(--surface-3) 1px, transparent 1px); background-size: 24px 24px; opacity: 0.3; pointer-events: none; }
+        .form-canvas {
+            position: relative; width: 100%; max-width: 640px; min-height: 400px;
+            background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            padding: 32px; z-index: 1; transition: border-color 0.2s;
+        }
+        .form-canvas.drag-over { border-color: var(--accent); box-shadow: 0 0 30px var(--accent-glow); }
+        .form-canvas-empty {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 300px; border: 2px dashed var(--surface-3); border-radius: 10px; gap: 12px;
+        }
+        .form-canvas-empty .icon { font-size: 2.5rem; opacity: 0.3; }
+        .form-canvas-empty p { color: var(--text-dim); font-size: 0.85rem; }
+        .form-canvas-empty .hint { font-size: 0.75rem; color: var(--text-dim); opacity: 0.6; }
+
+        /* Form Fields on Canvas */
+        .field-wrapper {
+            position: relative; padding: 14px 16px; margin-bottom: 8px; border: 1px solid transparent;
+            border-radius: 8px; transition: all 0.15s; cursor: pointer; group: true;
+        }
+        .field-wrapper:hover { border-color: var(--border); background: rgba(255,255,255,0.015); }
+        .field-wrapper.selected { border-color: var(--accent); background: var(--accent-soft); }
+        .field-wrapper.drag-target { border-top: 2px solid var(--accent); }
+        .field-wrapper .field-actions {
+            position: absolute; top: 8px; right: 8px; display: none; gap: 4px;
+        }
+        .field-wrapper:hover .field-actions, .field-wrapper.selected .field-actions { display: flex; }
+        .field-action-btn {
+            width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--surface-2); color: var(--text-muted); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 0.7rem; transition: all 0.15s;
+        }
+        .field-action-btn:hover { background: var(--surface-3); color: var(--text); }
+        .field-action-btn.delete:hover { background: var(--rose-soft); color: var(--rose); border-color: var(--rose); }
+        .field-drag-handle { position: absolute; left: -6px; top: 50%; transform: translateY(-50%); cursor: grab; color: var(--text-dim); font-size: 0.6rem; display: none; padding: 4px; }
+        .field-wrapper:hover .field-drag-handle { display: block; }
+
+        .field-label { font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+        .field-label .required { color: var(--rose); }
+        .field-input {
+            width: 100%; padding: 9px 12px; background: var(--surface-2); border: 1px solid var(--border);
+            border-radius: 7px; color: var(--text); font-size: 0.85rem; font-family: inherit; outline: none; transition: border-color 0.15s;
+        }
+        .field-input:focus { border-color: var(--accent); }
+        .field-input::placeholder { color: var(--text-dim); }
+        textarea.field-input { min-height: 80px; resize: vertical; }
+        select.field-input { cursor: pointer; }
+        .field-hint { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; }
+
+        /* Checkbox / Radio groups */
+        .option-group { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+        .option-item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text); cursor: pointer; }
+        .option-item input[type="checkbox"], .option-item input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+        /* Divider field */
+        .field-divider { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+        .field-heading { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+        .field-paragraph { font-size: 0.85rem; color: var(--text-muted); line-height: 1.6; }
+
+        /* ─── RIGHT PANEL: PROPERTIES ─── */
+        .panel-right { width: 300px; min-width: 300px; border-left: 1px solid var(--border); background: var(--surface); overflow-y: auto; }
+        .props-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--text-dim); }
+        .props-empty .icon { font-size: 2rem; opacity: 0.3; }
+        .props-empty p { font-size: 0.8rem; }
+        .prop-group { padding: 16px; border-bottom: 1px solid var(--border); }
+        .prop-label { font-size: 0.7rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block; }
+        .prop-input {
+            width: 100%; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--border);
+            border-radius: 6px; color: var(--text); font-size: 0.8rem; font-family: inherit; outline: none; margin-bottom: 10px;
+        }
+        .prop-input:focus { border-color: var(--accent); }
+        .prop-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .prop-toggle { position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--surface-3); cursor: pointer; transition: background 0.2s; border: none; }
+        .prop-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted); transition: all 0.2s; }
+        .prop-toggle.active { background: var(--accent); }
+        .prop-toggle.active::after { left: 18px; background: white; }
+        .options-editor { display: flex; flex-direction: column; gap: 6px; }
+        .option-edit-row { display: flex; gap: 6px; align-items: center; }
+        .option-edit-row input { flex: 1; }
+        .option-remove { width: 28px; height: 28px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: 4px; font-size: 0.8rem; }
+        .option-remove:hover { color: var(--rose); background: var(--rose-soft); }
+        .add-option-btn { background: transparent; border: 1px dashed var(--border); border-radius: 6px; padding: 6px; color: var(--text-muted); font-size: 0.75rem; cursor: pointer; margin-top: 4px; font-family: inherit; }
+        .add-option-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* ─── EXPORT MODAL ─── */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 700px; max-width: 90vw; max-height: 85vh; display: flex; flex-direction: column; }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+        .modal-header h3 { font-size: 1rem; font-weight: 700; }
+        .modal-close { width: 30px; height: 30px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 1.2rem; border-radius: 6px; }
+        .modal-close:hover { background: var(--surface-2); color: var(--text); }
+        .modal-tabs { display: flex; gap: 0; padding: 0 20px; border-bottom: 1px solid var(--border); }
+        .modal-tab { padding: 10px 16px; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; }
+        .modal-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+        .modal-body { flex: 1; overflow-y: auto; padding: 20px; }
+        .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: var(--mono); font-size: 0.78rem; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); max-height: 400px; overflow-y: auto; }
+        .code-block .key { color: var(--cyan); } .code-block .str { color: var(--green); } .code-block .num { color: var(--amber); } .code-block .bool { color: var(--rose); }
+        .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+        /* ─── PREVIEW VIEW ─── */
+        .preview-container { display: none; flex: 1; overflow-y: auto; padding: 40px; background: var(--bg); }
+        .preview-container.active { display: flex; justify-content: center; }
+        .preview-form { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 36px; }
+        .preview-form h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 24px; }
+        .preview-field { margin-bottom: 18px; }
+        .preview-submit { width: 100%; padding: 12px; background: var(--accent); border: none; color: white; font-size: 0.9rem; font-weight: 600; border-radius: 8px; cursor: pointer; font-family: inherit; margin-top: 8px; transition: background 0.2s; }
+        .preview-submit:hover { background: #6b4ae0; }
+
+        /* ─── FOOTER ─── */
+        .app-footer { height: 32px; border-top: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; flex-shrink: 0; }
+        .app-footer span { font-size: 0.7rem; color: var(--text-dim); }
+        .app-footer a { font-size: 0.7rem; color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
+        .app-footer a:hover { color: var(--accent); }
+
+        @media (max-width: 1024px) {
+            .panel-left { width: 200px; min-width: 200px; }
+            .panel-right { width: 240px; min-width: 240px; }
+        }
+        @media (max-width: 768px) {
+            .panel-left, .panel-right { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+    <div class="topbar-left">
+        <div class="logo">
+            <svg viewBox="0 0 26 26" fill="none"><rect width="26" height="26" rx="6" fill="#7c5cfc"/><path d="M7 9h12M7 13h8M7 17h10" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+            FormForge
+        </div>
+        <input type="text" class="form-name-input" id="formName" value="Untitled Form">
+    </div>
+    <div class="topbar-center">
+        <button class="view-btn active" data-view="builder" onclick="switchView('builder')">Builder</button>
+        <button class="view-btn" data-view="preview" onclick="switchView('preview')">Preview</button>
+    </div>
+    <div class="topbar-right">
+        <button class="tb-btn" onclick="undoAction()">↩ Undo</button>
+        <button class="tb-btn" onclick="clearForm()">🗑 Clear</button>
+        <button class="tb-btn" onclick="showExportModal()">↗ Export</button>
+        <button class="tb-btn primary" onclick="showExportModal()">💾 Save</button>
+    </div>
+</div>
+
+<!-- WORKSPACE -->
+<div class="workspace">
+    <!-- LEFT PANEL -->
+    <div class="panel-left">
+        <div class="panel-section">
+            <div class="panel-label">Basic Fields</div>
+            <div class="element-grid">
+                <div class="element-item" draggable="true" data-type="text"><span class="icon">Aa</span><span class="label">Text</span></div>
+                <div class="element-item" draggable="true" data-type="email"><span class="icon">@</span><span class="label">Email</span></div>
+                <div class="element-item" draggable="true" data-type="number"><span class="icon">#</span><span class="label">Number</span></div>
+                <div class="element-item" draggable="true" data-type="phone"><span class="icon">📞</span><span class="label">Phone</span></div>
+                <div class="element-item" draggable="true" data-type="textarea"><span class="icon">¶</span><span class="label">Textarea</span></div>
+                <div class="element-item" draggable="true" data-type="password"><span class="icon">🔒</span><span class="label">Password</span></div>
+            </div>
+        </div>
+        <div class="panel-section">
+            <div class="panel-label">Selection Fields</div>
+            <div class="element-grid">
+                <div class="element-item" draggable="true" data-type="select"><span class="icon">▾</span><span class="label">Dropdown</span></div>
+                <div class="element-item" draggable="true" data-type="checkbox"><span class="icon">☑</span><span class="label">Checkbox</span></div>
+                <div class="element-item" draggable="true" data-type="radio"><span class="icon">◉</span><span class="label">Radio</span></div>
+                <div class="element-item" draggable="true" data-type="toggle"><span class="icon">◐</span><span class="label">Toggle</span></div>
+            </div>
+        </div>
+        <div class="panel-section">
+            <div class="panel-label">Advanced Fields</div>
+            <div class="element-grid">
+                <div class="element-item" draggable="true" data-type="date"><span class="icon">📅</span><span class="label">Date</span></div>
+                <div class="element-item" draggable="true" data-type="file"><span class="icon">📎</span><span class="label">File</span></div>
+                <div class="element-item" draggable="true" data-type="url"><span class="icon">🔗</span><span class="label">URL</span></div>
+                <div class="element-item" draggable="true" data-type="range"><span class="icon">⟷</span><span class="label">Slider</span></div>
+            </div>
+        </div>
+        <div class="panel-section">
+            <div class="panel-label">Layout</div>
+            <div class="element-grid">
+                <div class="element-item" draggable="true" data-type="heading"><span class="icon">H</span><span class="label">Heading</span></div>
+                <div class="element-item" draggable="true" data-type="paragraph"><span class="icon">T</span><span class="label">Paragraph</span></div>
+                <div class="element-item" draggable="true" data-type="divider"><span class="icon">—</span><span class="label">Divider</span></div>
+                <div class="element-item" draggable="true" data-type="spacer"><span class="icon">↕</span><span class="label">Spacer</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CANVAS -->
+    <div class="canvas-area" id="builderView">
+        <div class="form-canvas" id="formCanvas">
+            <div id="fieldsContainer"></div>
+            <div class="form-canvas-empty" id="emptyState">
+                <span class="icon">📋</span>
+                <p>Drag elements here to build your form</p>
+                <span class="hint">or click any element from the left panel</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="preview-container" id="previewView">
+        <div class="preview-form" id="previewForm"></div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="panel-right" id="propsPanel">
+        <div class="props-empty" id="propsEmpty">
+            <span class="icon">⚙️</span>
+            <p>Select a field to edit properties</p>
+        </div>
+        <div id="propsContent" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="exportModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Export Form</h3>
+            <button class="modal-close" onclick="hideExportModal()">×</button>
+        </div>
+        <div class="modal-tabs">
+            <button class="modal-tab active" onclick="switchExportTab('json', this)">JSON Schema</button>
+            <button class="modal-tab" onclick="switchExportTab('html', this)">HTML</button>
+            <button class="modal-tab" onclick="switchExportTab('react', this)">React JSX</button>
+        </div>
+        <div class="modal-body">
+            <div class="code-block" id="exportCode"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="tb-btn" onclick="copyExportCode()">📋 Copy to Clipboard</button>
+            <button class="tb-btn primary" onclick="downloadExport()">⬇ Download</button>
+        </div>
+    </div>
+</div>
+
+<!-- FOOTER -->
+<div class="app-footer">
+    <span id="fieldCount">0 fields</span>
+    <a href="https://dev2production.tech" target="_blank">Built by Dev2Production</a>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// FormForge Pro — Complete Form Builder Engine
+// ═══════════════════════════════════════════
+
+let fields = [];
+let selectedFieldId = null;
+let undoStack = [];
+let currentExportTab = 'json';
+let dragCounter = 0;
+
+const FIELD_DEFAULTS = {
+    text:      { label: 'Text Field', placeholder: 'Enter text...', required: false, hint: '' },
+    email:     { label: 'Email Address', placeholder: 'name@example.com', required: false, hint: '' },
+    number:    { label: 'Number', placeholder: '0', required: false, hint: '', min: '', max: '' },
+    phone:     { label: 'Phone Number', placeholder: '+1 (555) 000-0000', required: false, hint: '' },
+    textarea:  { label: 'Message', placeholder: 'Type your message...', required: false, hint: '', rows: 4 },
+    password:  { label: 'Password', placeholder: '••••••••', required: false, hint: '' },
+    select:    { label: 'Dropdown', placeholder: 'Select an option', required: false, hint: '', options: ['Option 1', 'Option 2', 'Option 3'] },
+    checkbox:  { label: 'Checkbox Group', required: false, hint: '', options: ['Choice A', 'Choice B', 'Choice C'] },
+    radio:     { label: 'Radio Group', required: false, hint: '', options: ['Option 1', 'Option 2', 'Option 3'] },
+    toggle:    { label: 'Toggle Switch', required: false, hint: '', defaultChecked: false },
+    date:      { label: 'Date', placeholder: '', required: false, hint: '' },
+    file:      { label: 'File Upload', required: false, hint: 'Max 10MB', accept: '' },
+    url:       { label: 'Website URL', placeholder: 'https://', required: false, hint: '' },
+    range:     { label: 'Slider', required: false, hint: '', min: 0, max: 100, step: 1 },
+    heading:   { label: 'Section Title', content: 'Section Heading' },
+    paragraph: { label: 'Paragraph', content: 'Add descriptive text for your form section here.' },
+    divider:   { label: 'Divider' },
+    spacer:    { label: 'Spacer', height: 24 },
+};
+
+function generateId() { return 'f_' + Math.random().toString(36).substr(2, 9); }
+
+function saveState() {
+    undoStack.push(JSON.stringify(fields));
+    if (undoStack.length > 50) undoStack.shift();
+}
+
+function undoAction() {
+    if (undoStack.length === 0) return;
+    fields = JSON.parse(undoStack.pop());
+    selectedFieldId = null;
+    renderCanvas();
+    renderProps();
+}
+
+// ─── Drag & Drop from Panel ───
+document.querySelectorAll('.element-item').forEach(el => {
+    el.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('fieldType', el.dataset.type);
+        el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    el.addEventListener('click', () => addField(el.dataset.type));
+});
+
+const canvas = document.getElementById('formCanvas');
+canvas.addEventListener('dragover', e => { e.preventDefault(); canvas.classList.add('drag-over'); });
+canvas.addEventListener('dragleave', e => {
+    if (!canvas.contains(e.relatedTarget)) canvas.classList.remove('drag-over');
+});
+canvas.addEventListener('drop', e => {
+    e.preventDefault(); canvas.classList.remove('drag-over');
+    const type = e.dataTransfer.getData('fieldType');
+    if (type) addField(type);
+});
+
+// ─── Add Field ───
+function addField(type, index) {
+    saveState();
+    const defaults = FIELD_DEFAULTS[type];
+    if (!defaults) return;
+    const field = { id: generateId(), type, ...JSON.parse(JSON.stringify(defaults)) };
+    if (index !== undefined) fields.splice(index, 0, field);
+    else fields.push(field);
+    selectedFieldId = field.id;
+    renderCanvas();
+    renderProps();
+}
+
+// ─── Render Canvas ───
+function renderCanvas() {
+    const container = document.getElementById('fieldsContainer');
+    const empty = document.getElementById('emptyState');
+    document.getElementById('fieldCount').textContent = fields.filter(f => !['heading','paragraph','divider','spacer'].includes(f.type)).length + ' fields';
+
+    if (fields.length === 0) { container.innerHTML = ''; empty.style.display = 'flex'; return; }
+    empty.style.display = 'none';
+
+    container.innerHTML = fields.map((f, i) => {
+        const selected = f.id === selectedFieldId ? 'selected' : '';
+        return `<div class="field-wrapper ${selected}" data-id="${f.id}" data-index="${i}"
+                     onclick="selectField('${f.id}')" draggable="true">
+            <span class="field-drag-handle">⋮⋮</span>
+            <div class="field-actions">
+                <button class="field-action-btn" onclick="event.stopPropagation();duplicateField('${f.id}')" title="Duplicate">⧉</button>
+                <button class="field-action-btn" onclick="event.stopPropagation();moveField('${f.id}',-1)" title="Move Up">↑</button>
+                <button class="field-action-btn" onclick="event.stopPropagation();moveField('${f.id}',1)" title="Move Down">↓</button>
+                <button class="field-action-btn delete" onclick="event.stopPropagation();deleteField('${f.id}')" title="Delete">✕</button>
+            </div>
+            ${renderFieldContent(f)}
+        </div>`;
+    }).join('');
+
+    // Field reordering drag & drop
+    container.querySelectorAll('.field-wrapper').forEach(el => {
+        el.addEventListener('dragstart', e => {
+            e.dataTransfer.setData('fieldId', el.dataset.id);
+            e.dataTransfer.effectAllowed = 'move';
+            setTimeout(() => el.style.opacity = '0.3', 0);
+        });
+        el.addEventListener('dragend', () => el.style.opacity = '1');
+        el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-target'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-target'));
+        el.addEventListener('drop', e => {
+            e.preventDefault(); e.stopPropagation(); el.classList.remove('drag-target');
+            const draggedId = e.dataTransfer.getData('fieldId');
+            const targetId = el.dataset.id;
+            if (draggedId && draggedId !== targetId) reorderFields(draggedId, targetId);
+        });
+    });
+}
+
+function renderFieldContent(f) {
+    const req = f.required ? '<span class="required">*</span>' : '';
+    switch (f.type) {
+        case 'text': case 'email': case 'phone': case 'password': case 'url':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <input type="${f.type === 'phone' ? 'tel' : f.type}" class="field-input" placeholder="${f.placeholder}" disabled>
+                    ${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'number':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <input type="number" class="field-input" placeholder="${f.placeholder}" disabled>
+                    ${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'textarea':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <textarea class="field-input" placeholder="${f.placeholder}" rows="${f.rows || 4}" disabled></textarea>
+                    ${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'select':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <select class="field-input" disabled>
+                        <option>${f.placeholder}</option>
+                        ${(f.options || []).map(o => `<option>${o}</option>`).join('')}
+                    </select>
+                    ${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'checkbox':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <div class="option-group">${(f.options || []).map(o =>
+                        `<label class="option-item"><input type="checkbox" disabled> ${o}</label>`).join('')}
+                    </div>${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'radio':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <div class="option-group">${(f.options || []).map(o =>
+                        `<label class="option-item"><input type="radio" name="${f.id}" disabled> ${o}</label>`).join('')}
+                    </div>${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'toggle':
+            return `<div style="display:flex;align-items:center;justify-content:space-between;">
+                        <div class="field-label" style="margin:0">${f.label} ${req}</div>
+                        <button class="prop-toggle${f.defaultChecked ? ' active' : ''}" disabled></button>
+                    </div>${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'date':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <input type="date" class="field-input" disabled>
+                    ${f.hint ? `<div class="field-hint">${f.hint}</div>` : ''}`;
+        case 'file':
+            return `<div class="field-label">${f.label} ${req}</div>
+                    <div style="border:2px dashed var(--border);border-radius:8px;padding:20px;text-align:center;color:var(--text-dim);font-size:0.8rem;">
+                        📎 Click or drag files here<br><span style="font-size:0.7rem;">${f.hint || ''}</span>
+                    </div>`;
+        case 'range':
+            return `<div class="field-label">${f.label}</div>
+                    <input type="range" min="${f.min}" max="${f.max}" step="${f.step}" style="width:100%;accent-color:var(--accent);" disabled>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-dim);"><span>${f.min}</span><span>${f.max}</span></div>`;
+        case 'heading':
+            return `<div class="field-heading">${f.content}</div>`;
+        case 'paragraph':
+            return `<p class="field-paragraph">${f.content}</p>`;
+        case 'divider':
+            return `<hr class="field-divider">`;
+        case 'spacer':
+            return `<div style="height:${f.height}px;"></div>`;
+        default: return '';
+    }
+}
+
+// ─── Field Operations ───
+function selectField(id) { selectedFieldId = id; renderCanvas(); renderProps(); }
+
+function deleteField(id) {
+    saveState();
+    fields = fields.filter(f => f.id !== id);
+    if (selectedFieldId === id) selectedFieldId = null;
+    renderCanvas(); renderProps();
+}
+
+function duplicateField(id) {
+    saveState();
+    const idx = fields.findIndex(f => f.id === id);
+    if (idx === -1) return;
+    const clone = JSON.parse(JSON.stringify(fields[idx]));
+    clone.id = generateId();
+    clone.label = clone.label + ' (copy)';
+    fields.splice(idx + 1, 0, clone);
+    selectedFieldId = clone.id;
+    renderCanvas(); renderProps();
+}
+
+function moveField(id, dir) {
+    saveState();
+    const idx = fields.findIndex(f => f.id === id);
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= fields.length) return;
+    [fields[idx], fields[newIdx]] = [fields[newIdx], fields[idx]];
+    renderCanvas();
+}
+
+function reorderFields(draggedId, targetId) {
+    saveState();
+    const draggedIdx = fields.findIndex(f => f.id === draggedId);
+    const targetIdx = fields.findIndex(f => f.id === targetId);
+    const [dragged] = fields.splice(draggedIdx, 1);
+    fields.splice(targetIdx, 0, dragged);
+    renderCanvas();
+}
+
+function clearForm() {
+    if (fields.length === 0) return;
+    saveState();
+    fields = []; selectedFieldId = null;
+    renderCanvas(); renderProps();
+}
+
+// ─── Properties Panel ───
+function renderProps() {
+    const empty = document.getElementById('propsEmpty');
+    const content = document.getElementById('propsContent');
+    if (!selectedFieldId) { empty.style.display = 'flex'; content.style.display = 'none'; return; }
+    empty.style.display = 'none'; content.style.display = 'block';
+
+    const f = fields.find(fi => fi.id === selectedFieldId);
+    if (!f) return;
+
+    let html = `<div class="prop-group">
+        <div class="panel-label" style="margin-bottom:12px;font-size:0.75rem;">
+            ${f.type.toUpperCase()} FIELD
+        </div>`;
+
+    // Label
+    if (f.label !== undefined) {
+        html += `<label class="prop-label">Label</label>
+                 <input class="prop-input" value="${escAttr(f.label)}" onchange="updateProp('${f.id}','label',this.value)">`;
+    }
+    // Content (heading, paragraph)
+    if (f.content !== undefined) {
+        html += `<label class="prop-label">Content</label>
+                 <textarea class="prop-input" rows="3" onchange="updateProp('${f.id}','content',this.value)">${escAttr(f.content)}</textarea>`;
+    }
+    // Placeholder
+    if (f.placeholder !== undefined) {
+        html += `<label class="prop-label">Placeholder</label>
+                 <input class="prop-input" value="${escAttr(f.placeholder)}" onchange="updateProp('${f.id}','placeholder',this.value)">`;
+    }
+    // Hint
+    if (f.hint !== undefined) {
+        html += `<label class="prop-label">Help Text</label>
+                 <input class="prop-input" value="${escAttr(f.hint)}" onchange="updateProp('${f.id}','hint',this.value)">`;
+    }
+    html += `</div>`;
+
+    // Required toggle
+    if (f.required !== undefined) {
+        html += `<div class="prop-group"><div class="prop-row">
+            <label class="prop-label" style="margin:0">Required</label>
+            <button class="prop-toggle${f.required ? ' active' : ''}" onclick="toggleProp('${f.id}','required')"></button>
+        </div></div>`;
+    }
+
+    // Options editor
+    if (f.options) {
+        html += `<div class="prop-group">
+            <label class="prop-label">Options</label>
+            <div class="options-editor">
+                ${f.options.map((o, i) => `<div class="option-edit-row">
+                    <input class="prop-input" style="margin:0" value="${escAttr(o)}" onchange="updateOption('${f.id}',${i},this.value)">
+                    <button class="option-remove" onclick="removeOption('${f.id}',${i})">✕</button>
+                </div>`).join('')}
+            </div>
+            <button class="add-option-btn" onclick="addOption('${f.id}')">+ Add Option</button>
+        </div>`;
+    }
+
+    // Number min/max
+    if (f.type === 'number' || f.type === 'range') {
+        html += `<div class="prop-group">
+            <label class="prop-label">Min Value</label>
+            <input class="prop-input" type="number" value="${f.min}" onchange="updateProp('${f.id}','min',Number(this.value))">
+            <label class="prop-label">Max Value</label>
+            <input class="prop-input" type="number" value="${f.max}" onchange="updateProp('${f.id}','max',Number(this.value))">
+        </div>`;
+    }
+
+    // Textarea rows
+    if (f.type === 'textarea') {
+        html += `<div class="prop-group">
+            <label class="prop-label">Rows</label>
+            <input class="prop-input" type="number" value="${f.rows || 4}" min="2" max="20" onchange="updateProp('${f.id}','rows',Number(this.value))">
+        </div>`;
+    }
+
+    // Spacer height
+    if (f.type === 'spacer') {
+        html += `<div class="prop-group">
+            <label class="prop-label">Height (px)</label>
+            <input class="prop-input" type="number" value="${f.height}" min="8" max="200" onchange="updateProp('${f.id}','height',Number(this.value))">
+        </div>`;
+    }
+
+    // Delete button
+    html += `<div class="prop-group" style="border:none;">
+        <button class="tb-btn" style="width:100%;justify-content:center;color:var(--rose);border-color:rgba(251,113,133,0.3);" onclick="deleteField('${f.id}')">🗑 Delete Field</button>
+    </div>`;
+
+    content.innerHTML = html;
+}
+
+function escAttr(s) { return String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function updateProp(id, prop, value) {
+    saveState();
+    const f = fields.find(fi => fi.id === id);
+    if (f) { f[prop] = value; renderCanvas(); }
+}
+
+function toggleProp(id, prop) {
+    saveState();
+    const f = fields.find(fi => fi.id === id);
+    if (f) { f[prop] = !f[prop]; renderCanvas(); renderProps(); }
+}
+
+function updateOption(id, idx, value) {
+    saveState();
+    const f = fields.find(fi => fi.id === id);
+    if (f && f.options) { f.options[idx] = value; renderCanvas(); }
+}
+
+function addOption(id) {
+    saveState();
+    const f = fields.find(fi => fi.id === id);
+    if (f && f.options) { f.options.push('New Option'); renderCanvas(); renderProps(); }
+}
+
+function removeOption(id, idx) {
+    saveState();
+    const f = fields.find(fi => fi.id === id);
+    if (f && f.options && f.options.length > 1) { f.options.splice(idx, 1); renderCanvas(); renderProps(); }
+}
+
+// ─── View Switching ───
+function switchView(view) {
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    document.getElementById('builderView').style.display = view === 'builder' ? 'flex' : 'none';
+    document.getElementById('previewView').classList.toggle('active', view === 'preview');
+    document.querySelector('.panel-left').style.display = view === 'builder' ? 'flex' : 'none';
+    document.querySelector('.panel-right').style.display = view === 'builder' ? 'block' : 'none';
+    if (view === 'preview') renderPreview();
+}
+
+function renderPreview() {
+    const form = document.getElementById('previewForm');
+    const name = document.getElementById('formName').value;
+    let html = `<h2>${name}</h2>`;
+    fields.forEach(f => {
+        const req = f.required ? ' <span style="color:var(--rose)">*</span>' : '';
+        html += '<div class="preview-field">';
+        switch (f.type) {
+            case 'text': case 'email': case 'phone': case 'password': case 'url':
+                html += `<div class="field-label">${f.label}${req}</div><input type="${f.type === 'phone' ? 'tel' : f.type}" class="field-input" placeholder="${f.placeholder}"${f.required ? ' required' : ''}>`;
+                break;
+            case 'number':
+                html += `<div class="field-label">${f.label}${req}</div><input type="number" class="field-input" placeholder="${f.placeholder}"${f.min !== '' ? ` min="${f.min}"` : ''}${f.max !== '' ? ` max="${f.max}"` : ''}${f.required ? ' required' : ''}>`;
+                break;
+            case 'textarea':
+                html += `<div class="field-label">${f.label}${req}</div><textarea class="field-input" rows="${f.rows}" placeholder="${f.placeholder}"${f.required ? ' required' : ''}></textarea>`;
+                break;
+            case 'select':
+                html += `<div class="field-label">${f.label}${req}</div><select class="field-input"${f.required ? ' required' : ''}><option value="">${f.placeholder}</option>${f.options.map(o => `<option>${o}</option>`).join('')}</select>`;
+                break;
+            case 'checkbox':
+                html += `<div class="field-label">${f.label}${req}</div><div class="option-group">${f.options.map(o => `<label class="option-item"><input type="checkbox"> ${o}</label>`).join('')}</div>`;
+                break;
+            case 'radio':
+                html += `<div class="field-label">${f.label}${req}</div><div class="option-group">${f.options.map(o => `<label class="option-item"><input type="radio" name="preview_${f.id}"> ${o}</label>`).join('')}</div>`;
+                break;
+            case 'date':
+                html += `<div class="field-label">${f.label}${req}</div><input type="date" class="field-input"${f.required ? ' required' : ''}>`;
+                break;
+            case 'file':
+                html += `<div class="field-label">${f.label}${req}</div><input type="file" class="field-input" style="padding:8px"${f.required ? ' required' : ''}>`;
+                break;
+            case 'range':
+                html += `<div class="field-label">${f.label}</div><input type="range" min="${f.min}" max="${f.max}" step="${f.step}" style="width:100%;accent-color:var(--accent)">`;
+                break;
+            case 'heading': html += `<div class="field-heading">${f.content}</div>`; break;
+            case 'paragraph': html += `<p class="field-paragraph">${f.content}</p>`; break;
+            case 'divider': html += `<hr class="field-divider">`; break;
+            case 'spacer': html += `<div style="height:${f.height}px"></div>`; break;
+        }
+        if (f.hint) html += `<div class="field-hint">${f.hint}</div>`;
+        html += '</div>';
+    });
+    if (fields.some(f => !['heading','paragraph','divider','spacer'].includes(f.type))) {
+        html += `<button class="preview-submit" type="button" onclick="alert('Form submitted! (Preview mode)')">Submit</button>`;
+    }
+    form.innerHTML = html;
+}
+
+// ─── Export System ───
+function showExportModal() {
+    document.getElementById('exportModal').classList.add('show');
+    renderExportCode();
+}
+function hideExportModal() { document.getElementById('exportModal').classList.remove('show'); }
+
+function switchExportTab(tab, btn) {
+    currentExportTab = tab;
+    document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderExportCode();
+}
+
+function renderExportCode() {
+    const el = document.getElementById('exportCode');
+    switch (currentExportTab) {
+        case 'json': el.textContent = exportJSON(); break;
+        case 'html': el.textContent = exportHTML(); break;
+        case 'react': el.textContent = exportReact(); break;
+    }
+}
+
+function exportJSON() {
+    const schema = {
+        formName: document.getElementById('formName').value,
+        version: '1.0',
+        fields: fields.map(f => {
+            const obj = { type: f.type, label: f.label };
+            if (f.placeholder) obj.placeholder = f.placeholder;
+            if (f.required) obj.required = true;
+            if (f.hint) obj.helpText = f.hint;
+            if (f.options) obj.options = f.options;
+            if (f.content) obj.content = f.content;
+            if (f.min !== undefined && f.min !== '') obj.min = f.min;
+            if (f.max !== undefined && f.max !== '') obj.max = f.max;
+            return obj;
+        })
+    };
+    return JSON.stringify(schema, null, 2);
+}
+
+function exportHTML() {
+    const name = document.getElementById('formName').value;
+    let html = `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>${name}</title>\n  <style>\n    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }\n    label { display: block; font-weight: 600; margin: 16px 0 6px; font-size: 14px; }\n    input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }\n    button { width: 100%; padding: 12px; background: #6366f1; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 20px; }\n    .hint { font-size: 12px; color: #888; margin-top: 4px; }\n  </style>\n</head>\n<body>\n  <h1>${name}</h1>\n  <form>\n`;
+    fields.forEach(f => {
+        const req = f.required ? ' required' : '';
+        switch (f.type) {
+            case 'text': case 'email': case 'phone': case 'password': case 'url': case 'date':
+                html += `    <label>${f.label}${f.required ? ' *' : ''}</label>\n    <input type="${f.type === 'phone' ? 'tel' : f.type}" placeholder="${f.placeholder || ''}"${req}>\n`;
+                break;
+            case 'number':
+                html += `    <label>${f.label}${f.required ? ' *' : ''}</label>\n    <input type="number" placeholder="${f.placeholder || ''}"${f.min !== '' ? ` min="${f.min}"` : ''}${f.max !== '' ? ` max="${f.max}"` : ''}${req}>\n`;
+                break;
+            case 'textarea':
+                html += `    <label>${f.label}${f.required ? ' *' : ''}</label>\n    <textarea rows="${f.rows}" placeholder="${f.placeholder || ''}"${req}></textarea>\n`;
+                break;
+            case 'select':
+                html += `    <label>${f.label}${f.required ? ' *' : ''}</label>\n    <select${req}>\n      <option value="">${f.placeholder}</option>\n${f.options.map(o => `      <option>${o}</option>`).join('\n')}\n    </select>\n`;
+                break;
+            case 'heading': html += `    <h2>${f.content}</h2>\n`; break;
+            case 'paragraph': html += `    <p>${f.content}</p>\n`; break;
+            case 'divider': html += `    <hr>\n`; break;
+        }
+        if (f.hint) html += `    <div class="hint">${f.hint}</div>\n`;
+    });
+    html += `    <button type="submit">Submit</button>\n  </form>\n</body>\n</html>`;
+    return html;
+}
+
+function exportReact() {
+    const name = document.getElementById('formName').value.replace(/[^a-zA-Z]/g, '');
+    let jsx = `import React, { useState } from 'react';\n\nexport default function ${name || 'ContactForm'}() {\n  const [formData, setFormData] = useState({});\n\n  const handleChange = (e) => {\n    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));\n  };\n\n  const handleSubmit = (e) => {\n    e.preventDefault();\n    console.log('Form data:', formData);\n  };\n\n  return (\n    <form onSubmit={handleSubmit}>\n`;
+    fields.forEach(f => {
+        const fieldName = f.label.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        switch (f.type) {
+            case 'text': case 'email': case 'password': case 'url':
+                jsx += `      <label>${f.label}${f.required ? ' *' : ''}</label>\n      <input type="${f.type}" name="${fieldName}" placeholder="${f.placeholder || ''}"${f.required ? ' required' : ''} onChange={handleChange} />\n\n`;
+                break;
+            case 'textarea':
+                jsx += `      <label>${f.label}${f.required ? ' *' : ''}</label>\n      <textarea name="${fieldName}" rows={${f.rows}} placeholder="${f.placeholder || ''}"${f.required ? ' required' : ''} onChange={handleChange} />\n\n`;
+                break;
+            case 'select':
+                jsx += `      <label>${f.label}${f.required ? ' *' : ''}</label>\n      <select name="${fieldName}"${f.required ? ' required' : ''} onChange={handleChange}>\n        <option value="">${f.placeholder}</option>\n${f.options.map(o => `        <option value="${o}">${o}</option>`).join('\n')}\n      </select>\n\n`;
+                break;
+            case 'heading': jsx += `      <h2>${f.content}</h2>\n\n`; break;
+        }
+    });
+    jsx += `      <button type="submit">Submit</button>\n    </form>\n  );\n}`;
+    return jsx;
+}
+
+function copyExportCode() {
+    const code = document.getElementById('exportCode').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        const btn = document.querySelector('.modal-footer .tb-btn');
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy to Clipboard', 2000);
+    });
+}
+
+function downloadExport() {
+    const code = document.getElementById('exportCode').textContent;
+    const ext = { json: 'json', html: 'html', react: 'jsx' }[currentExportTab];
+    const mime = { json: 'application/json', html: 'text/html', react: 'text/jsx' }[currentExportTab];
+    const blob = new Blob([code], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${document.getElementById('formName').value.replace(/\s+/g, '-').toLowerCase()}.${ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+// ─── Keyboard Shortcuts ───
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { hideExportModal(); selectedFieldId = null; renderCanvas(); renderProps(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoAction(); }
+    if (e.key === 'Delete' && selectedFieldId) { deleteField(selectedFieldId); }
+});
+
+// ─── Init ───
+renderCanvas();
+renderProps();
+</script>
+</body>
+</html>
